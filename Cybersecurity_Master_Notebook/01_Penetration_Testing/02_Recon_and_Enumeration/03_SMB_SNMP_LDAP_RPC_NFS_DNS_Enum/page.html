@@ -1,0 +1,58 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>03_SMB_SNMP_LDAP_RPC_NFS_DNS_Enum</title>
+</head><body>
+<span style="font-size: 14pt; color: #0f3d6e"><b>03_SMB_SNMP_LDAP_RPC_NFS_DNS_Enum</b></span><br/>
+<span style="color: #555555"><b>Status:</b> [WIP] &nbsp;|&nbsp; <b>Domains:</b> Internal Pentest, Active Directory, Blue Team</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>1. Core Concept &amp; Senior Context</b></span><br/>
+Most internal pentest footholds come from misconfigured infrastructure protocols, not zero-days. Always check SMB (port 445) for anonymous shares and signing status, LDAP (389/636) for domain naming context, NFS (2049) for world-readable exports, and SNMP (161/UDP) for default community strings.<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>2. Architecture / Workflow Diagram</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">Discovered&nbsp;Internal&nbsp;Services&nbsp;(10.10.10.15)<br/>
+&nbsp;&nbsp;&nbsp;|---&gt;&nbsp;TCP&nbsp;445&nbsp;(SMB)&nbsp;&nbsp;---&gt;&nbsp;List&nbsp;Shares&nbsp;&amp;&nbsp;Check&nbsp;SMB&nbsp;Signing<br/>
+&nbsp;&nbsp;&nbsp;|---&gt;&nbsp;TCP&nbsp;389&nbsp;(LDAP)&nbsp;---&gt;&nbsp;Query&nbsp;RootDSE&nbsp;(Domain&nbsp;Name,&nbsp;Functional&nbsp;Level)<br/>
+&nbsp;&nbsp;&nbsp;|---&gt;&nbsp;TCP&nbsp;2049&nbsp;(NFS)&nbsp;---&gt;&nbsp;Inspect&nbsp;Exported&nbsp;Directories&nbsp;&amp;&nbsp;Root&nbsp;Squash<br/>
+&nbsp;&nbsp;&nbsp;|---&gt;&nbsp;UDP&nbsp;161&nbsp;(SNMP)&nbsp;---&gt;&nbsp;Check&nbsp;if&nbsp;Default&nbsp;v1/v2c&nbsp;Community&nbsp;Strings&nbsp;Respond</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>3. Commands &amp; Syntax (Authorized Lab Target)</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">#&nbsp;1.&nbsp;SMB:&nbsp;Check&nbsp;anonymous&nbsp;share&nbsp;listing&nbsp;(empty&nbsp;password)<br/>
+smbclient&nbsp;-L&nbsp;//10.10.10.15&nbsp;-N<br/>
+<br/>
+#&nbsp;2.&nbsp;SMB:&nbsp;Verify&nbsp;whether&nbsp;SMB&nbsp;signing&nbsp;is&nbsp;required&nbsp;(critical&nbsp;audit&nbsp;check)<br/>
+nmap&nbsp;-p&nbsp;445&nbsp;--script&nbsp;smb2-security-mode&nbsp;10.10.10.15<br/>
+<br/>
+#&nbsp;3.&nbsp;LDAP:&nbsp;Query&nbsp;RootDSE&nbsp;anonymously&nbsp;to&nbsp;identify&nbsp;AD&nbsp;domain&nbsp;context<br/>
+ldapsearch&nbsp;-x&nbsp;-H&nbsp;ldap://10.10.10.15&nbsp;-s&nbsp;base&nbsp;namingContexts<br/>
+<br/>
+#&nbsp;4.&nbsp;NFS:&nbsp;List&nbsp;exported&nbsp;network&nbsp;filesystems<br/>
+showmount&nbsp;-e&nbsp;10.10.10.15</span><br/><br/>
+<b>Flag Breakdown:</b>
+<ul>
+<li><span style="font-family: monospace; color: #8b0000">-L //IP -N</span> - Lists SMB shares with no password prompt (tests null/guest session policy).</li>
+<li><span style="font-family: monospace; color: #8b0000">smb2-security-mode</span> - Checks if message signing is enabled and REQUIRED (not just enabled).</li>
+<li><span style="font-family: monospace; color: #8b0000">-x -s base</span> - Simple unauthenticated LDAP bind querying only the base RootDSE object.</li>
+<li><span style="font-family: monospace; color: #8b0000">showmount -e</span> - Queries the NFS mount daemon for exported paths and allowed client CIDRs.</li>
+</ul>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>4. Output Analysis: Correct vs. Wrong</b></span><br/>
+<span style="color: #0b6b2c"><b>[CORRECT / ACTIONABLE OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">Sharename&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Type&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Comment<br/>
+---------&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;----&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-------<br/>
+Public_Docs&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Disk&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Shared&nbsp;internal&nbsp;guides<br/>
+IPC$&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;IPC&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Remote&nbsp;IPC<br/>
+<br/>
+|&nbsp;smb2-security-mode:<br/>
+|&nbsp;&nbsp;&nbsp;3:1:1:&nbsp;Message&nbsp;signing&nbsp;enabled&nbsp;but&nbsp;not&nbsp;required</span><br/><br/>
+<b>Why it matters:</b> Immediately identifies two concrete pentest findings: an accessible share (Public_Docs) and SMB signing not enforced (a high-priority AD hardening finding).<br/><br/>
+
+<span style="color: #b00020"><b>[WRONG / MISLEADING OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">session&nbsp;setup&nbsp;failed:&nbsp;NT_STATUS_ACCESS_DENIED<br/>
+ldap_sasl_bind(SIMPLE):&nbsp;Can't&nbsp;contact&nbsp;LDAP&nbsp;server&nbsp;(-1)</span><br/><br/>
+<b>Root cause &amp; fix:</b> ACCESS_DENIED on SMB null sessions is actually a properly hardened server, not a broken tool; move on to authenticated testing when credentials are provided. On LDAP, -1 means port 389 is firewalled or requires LDAPS (ldaps:// on port 636).<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>5. Defensive / Blue Team Countermeasures</b></span><br/>
+Disable SMB guest/null access, enforce SMB signing via GPO on all workstations/servers, migrate SNMP from v1/v2c to SNMPv3 with authPriv, require LDAP signing/LDAPS, and enforce root_squash + IP restrictions on NFS.
+</body></html>

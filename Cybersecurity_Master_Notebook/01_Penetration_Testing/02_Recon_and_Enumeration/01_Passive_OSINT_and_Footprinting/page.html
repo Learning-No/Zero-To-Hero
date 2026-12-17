@@ -1,0 +1,50 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>01_Passive_OSINT_and_Footprinting</title>
+</head><body>
+<span style="font-size: 14pt; color: #0f3d6e"><b>01_Passive_OSINT_and_Footprinting</b></span><br/>
+<span style="color: #555555"><b>Status:</b> [WIP] &nbsp;|&nbsp; <b>Domains:</b> Bug Bounty, Pentest, Red Team, Threat Intel</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>1. Core Concept &amp; Senior Context</b></span><br/>
+Passive recon maps an organization's external footprint WITHOUT sending a single packet to the target. Sources include Certificate Transparency (CT) logs, DNS history, ASN/BGP records, public GitHub repos, and job postings (which reveal exact tech stacks like Okta, Splunk, or Kubernetes).<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>2. Architecture / Workflow Diagram</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">Target&nbsp;Domain&nbsp;(example.com)<br/>
+&nbsp;&nbsp;&nbsp;|---&gt;&nbsp;Certificate&nbsp;Transparency&nbsp;(crt.sh)&nbsp;----&gt;&nbsp;Subdomains&nbsp;(dev/api/vpn.example.com)<br/>
+&nbsp;&nbsp;&nbsp;|---&gt;&nbsp;DNS&nbsp;/&nbsp;SPF&nbsp;/&nbsp;DMARC&nbsp;TXT&nbsp;Records&nbsp;--------&gt;&nbsp;Mail&nbsp;&amp;&nbsp;SaaS&nbsp;Vendors&nbsp;(O365,&nbsp;Zendesk)<br/>
+&nbsp;&nbsp;&nbsp;|---&gt;&nbsp;ASN&nbsp;/&nbsp;BGP&nbsp;Lookup&nbsp;---------------------&gt;&nbsp;Owned&nbsp;IPv4&nbsp;CIDR&nbsp;Blocks<br/>
+&nbsp;&nbsp;&nbsp;|---&gt;&nbsp;Public&nbsp;Code&nbsp;/&nbsp;Docs&nbsp;-------------------&gt;&nbsp;Tech&nbsp;Stack&nbsp;&amp;&nbsp;API&nbsp;Formats</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>3. Commands &amp; Syntax (Authorized Lab Target)</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">#&nbsp;1.&nbsp;Query&nbsp;Certificate&nbsp;Transparency&nbsp;logs&nbsp;via&nbsp;crt.sh&nbsp;JSON&nbsp;API<br/>
+curl&nbsp;-s&nbsp;"https://crt.sh/?q=%25.example.com&amp;output=json"&nbsp;|&nbsp;jq&nbsp;-r&nbsp;'.[].name_value'&nbsp;|&nbsp;sort&nbsp;-u<br/>
+<br/>
+#&nbsp;2.&nbsp;Extract&nbsp;third-party&nbsp;SaaS&nbsp;vendors&nbsp;from&nbsp;SPF&nbsp;TXT&nbsp;records<br/>
+dig&nbsp;+short&nbsp;TXT&nbsp;example.com&nbsp;|&nbsp;grep&nbsp;-i&nbsp;"v=spf1"<br/>
+<br/>
+#&nbsp;3.&nbsp;Inspect&nbsp;security.txt&nbsp;for&nbsp;disclosure&nbsp;policy&nbsp;and&nbsp;scope&nbsp;links<br/>
+curl&nbsp;-s&nbsp;https://example.com/.well-known/security.txt</span><br/><br/>
+<b>Flag Breakdown:</b>
+<ul>
+<li><span style="font-family: monospace; color: #8b0000">%25.example.com</span> - URL-encoded wildcard (%.example.com) to pull all subdomains from CT logs.</li>
+<li><span style="font-family: monospace; color: #8b0000">jq -r '.[].name_value' | sort -u</span> - Extracts raw hostnames and removes duplicates cleanly.</li>
+<li><span style="font-family: monospace; color: #8b0000">dig +short TXT</span> - Reveals SPF includes (e.g., sendgrid, salesforce, google) and domain verification tokens.</li>
+</ul>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>4. Output Analysis: Correct vs. Wrong</b></span><br/>
+<span style="color: #0b6b2c"><b>[CORRECT / ACTIONABLE OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">api.example.com<br/>
+auth.example.com<br/>
+staging-portal.example.com<br/>
+"v=spf1&nbsp;include:_spf.google.com&nbsp;include:spf.protection.outlook.com&nbsp;~all"</span><br/><br/>
+<b>Why it matters:</b> Reveals high-value targets (auth/staging) and confirms the org uses Google Workspace + Microsoft 365 without touching target servers.<br/><br/>
+
+<span style="color: #b00020"><b>[WRONG / MISLEADING OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">parse&nbsp;error:&nbsp;Invalid&nbsp;numeric&nbsp;literal&nbsp;at&nbsp;line&nbsp;1,&nbsp;column&nbsp;10</span><br/><br/>
+<b>Root cause &amp; fix:</b> crt.sh occasionally returns an HTML 502/503 error page under load instead of JSON, causing jq to fail. Always check HTTP status or retry with a short delay.<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>5. Defensive / Blue Team Countermeasures</b></span><br/>
+Avoid issuing public certs for private internal hostnames (use an internal PKI), monitor CT logs for unauthorized certs, and audit public repos for leaked secrets.
+</body></html>

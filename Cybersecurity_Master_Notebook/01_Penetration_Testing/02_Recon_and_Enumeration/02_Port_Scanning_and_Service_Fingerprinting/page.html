@@ -1,0 +1,58 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>02_Port_Scanning_and_Service_Fingerprinting</title>
+</head><body>
+<span style="font-size: 14pt; color: #0f3d6e"><b>02_Port_Scanning_and_Service_Fingerprinting</b></span><br/>
+<span style="color: #555555"><b>Status:</b> [WIP] &nbsp;|&nbsp; <b>Domains:</b> Penetration Testing, Network Auditing, Blue Team</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>1. Core Concept &amp; Senior Context</b></span><br/>
+Never run a single blind Nmap command and stop. Senior pentesting uses a two-phase scan: (1) fast full-port TCP discovery (-p-) so you never miss high ports like 8443/9090, followed by (2) targeted service/version/script fingerprinting (-sC -sV) ONLY on discovered open ports, plus top UDP ports (DNS 53, SNMP 161, NTP 123).<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>2. Architecture / Workflow Diagram</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">Phase&nbsp;1:&nbsp;Fast&nbsp;Discovery&nbsp;(All&nbsp;65,535&nbsp;TCP&nbsp;Ports)<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;nmap&nbsp;-p-&nbsp;--min-rate&nbsp;1500&nbsp;-T4&nbsp;10.10.10.15&nbsp;-oG&nbsp;tcp_all.gnmap<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;|<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;v<br/>
+Phase&nbsp;2:&nbsp;Deep&nbsp;Fingerprint&nbsp;(Only&nbsp;Open&nbsp;Ports:&nbsp;22,80,445,8443)<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;nmap&nbsp;-sC&nbsp;-sV&nbsp;-p&nbsp;22,80,445,8443&nbsp;10.10.10.15&nbsp;-oA&nbsp;tcp_detail<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;|<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;v<br/>
+Phase&nbsp;3:&nbsp;Selective&nbsp;UDP&nbsp;Scan&nbsp;(Top&nbsp;50&nbsp;UDP&nbsp;Ports)<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;sudo&nbsp;nmap&nbsp;-sU&nbsp;--top-ports&nbsp;50&nbsp;10.10.10.15&nbsp;-oA&nbsp;udp_top50</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>3. Commands &amp; Syntax (Authorized Lab Target)</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">#&nbsp;Phase&nbsp;1:&nbsp;Full&nbsp;TCP&nbsp;port&nbsp;discovery<br/>
+sudo&nbsp;nmap&nbsp;-sS&nbsp;-p-&nbsp;--min-rate&nbsp;1500&nbsp;-Pn&nbsp;10.10.10.15&nbsp;-oN&nbsp;tcp_ports.txt<br/>
+<br/>
+#&nbsp;Phase&nbsp;2:&nbsp;Targeted&nbsp;version&nbsp;+&nbsp;default&nbsp;safe&nbsp;scripts&nbsp;on&nbsp;open&nbsp;ports<br/>
+sudo&nbsp;nmap&nbsp;-sC&nbsp;-sV&nbsp;-p&nbsp;22,80,445,8443&nbsp;-Pn&nbsp;10.10.10.15&nbsp;-oA&nbsp;tcp_detailed<br/>
+<br/>
+#&nbsp;Phase&nbsp;3:&nbsp;Top&nbsp;UDP&nbsp;services&nbsp;(requires&nbsp;root/sudo&nbsp;for&nbsp;raw&nbsp;sockets)<br/>
+sudo&nbsp;nmap&nbsp;-sU&nbsp;--top-ports&nbsp;50&nbsp;-Pn&nbsp;10.10.10.15&nbsp;-oN&nbsp;udp_top50.txt</span><br/><br/>
+<b>Flag Breakdown:</b>
+<ul>
+<li><span style="font-family: monospace; color: #8b0000">-sS</span> - TCP SYN half-open scan (fast, cleaner than full connect).</li>
+<li><span style="font-family: monospace; color: #8b0000">-p-</span> - Scans all 65,535 TCP ports (default Nmap only checks top 1,000).</li>
+<li><span style="font-family: monospace; color: #8b0000">-Pn</span> - Skips ICMP ping discovery (prevents false "host down" on firewalled targets).</li>
+<li><span style="font-family: monospace; color: #8b0000">-oA</span> - Saves output in Normal (.nmap), XML (.xml), and Greppable (.gnmap) formats for reporting.</li>
+</ul>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>4. Output Analysis: Correct vs. Wrong</b></span><br/>
+<span style="color: #0b6b2c"><b>[CORRECT / ACTIONABLE OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">PORT&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;STATE&nbsp;SERVICE&nbsp;&nbsp;VERSION<br/>
+22/tcp&nbsp;&nbsp;&nbsp;open&nbsp;&nbsp;ssh&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;OpenSSH&nbsp;8.9p1&nbsp;Ubuntu<br/>
+80/tcp&nbsp;&nbsp;&nbsp;open&nbsp;&nbsp;http&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;nginx&nbsp;1.24.0<br/>
+445/tcp&nbsp;&nbsp;open&nbsp;&nbsp;microsoft-ds?<br/>
+8443/tcp&nbsp;open&nbsp;&nbsp;ssl/http&nbsp;Jetty&nbsp;10.0.15</span><br/><br/>
+<b>Why it matters:</b> Two-phase scanning caught Jetty on port 8443 (which a basic default scan might miss or misidentify) and saved clean evidence files.<br/><br/>
+
+<span style="color: #b00020"><b>[WRONG / MISLEADING OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">All&nbsp;1000&nbsp;scanned&nbsp;ports&nbsp;on&nbsp;10.10.10.15&nbsp;are&nbsp;in&nbsp;ignored&nbsp;states.<br/>
+Not&nbsp;shown:&nbsp;1000&nbsp;filtered&nbsp;tcp&nbsp;ports&nbsp;(no-response)</span><br/><br/>
+<b>Root cause &amp; fix:</b> Setting --min-rate too high (e.g., 10000+) over a VPN or fragile WAN drops packets and produces false filtered results. Lower the rate (--min-rate 500 -T3) and verify one known port with curl/nc.<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>5. Defensive / Blue Team Countermeasures</b></span><br/>
+Close unused ports at host and perimeter firewalls, disable unnecessary service banners, and alert on SYN/UDP scan thresholds in IDS (Suricata/Zeek).
+</body></html>

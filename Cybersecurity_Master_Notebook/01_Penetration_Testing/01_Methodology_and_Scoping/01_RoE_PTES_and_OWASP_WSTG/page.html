@@ -1,0 +1,55 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>01_RoE_PTES_and_OWASP_WSTG</title>
+</head><body>
+<span style="font-size: 14pt; color: #0f3d6e"><b>01_RoE_PTES_and_OWASP_WSTG</b></span><br/>
+<span style="color: #555555"><b>Status:</b> [WIP] &nbsp;|&nbsp; <b>Domains:</b> Penetration Testing, Bug Bounty, Governance</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>1. Core Concept &amp; Senior Context</b></span><br/>
+Professional pentesting never starts with a scanner; it starts with a signed Rules of Engagement (RoE) defining exact in-scope IPs/domains, testing windows, forbidden actions (e.g., DoS, social engineering), and emergency contacts. Use PTES for network/infrastructure engagements and OWASP WSTG (Web Security Testing Guide) for web/API assessments so coverage is systematic and auditable.<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>2. Architecture / Workflow Diagram</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">[1.&nbsp;Pre-Engagement&nbsp;/&nbsp;RoE]<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;|<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;v<br/>
+[2.&nbsp;Recon&nbsp;&amp;&nbsp;Asset&nbsp;Validation]&nbsp;---&gt;&nbsp;Verify&nbsp;every&nbsp;IP/Domain&nbsp;is&nbsp;IN&nbsp;SCOPE<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;|<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;v<br/>
+[3.&nbsp;Threat&nbsp;Modeling&nbsp;&amp;&nbsp;Enumeration]&nbsp;---&gt;&nbsp;Map&nbsp;Attack&nbsp;Surface&nbsp;(PTES&nbsp;/&nbsp;OWASP&nbsp;WSTG)<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;|<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;v<br/>
+[4.&nbsp;Controlled&nbsp;Verification]&nbsp;---&gt;&nbsp;Minimal-impact&nbsp;Proof&nbsp;of&nbsp;Concept&nbsp;(PoC)<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;|<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;v<br/>
+[5.&nbsp;Reporting&nbsp;&amp;&nbsp;Retesting]&nbsp;---&gt;&nbsp;Business&nbsp;Impact&nbsp;+&nbsp;Remediation&nbsp;Verification</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>3. Commands &amp; Syntax (Authorized Lab Target)</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">#&nbsp;Always&nbsp;validate&nbsp;target&nbsp;IP&nbsp;ownership&nbsp;against&nbsp;your&nbsp;signed&nbsp;scope&nbsp;file&nbsp;BEFORE&nbsp;scanning<br/>
+cat&nbsp;scope_in.txt<br/>
+dig&nbsp;+short&nbsp;app.example.com<br/>
+whois&nbsp;10.10.10.15&nbsp;|&nbsp;grep&nbsp;-iE&nbsp;"OrgName|CIDR|NetRange"</span><br/><br/>
+<b>Flag Breakdown:</b>
+<ul>
+<li><span style="font-family: monospace; color: #8b0000">scope_in.txt</span> - Single source of truth containing only authorized CIDRs/FQDNs from the RoE.</li>
+<li><span style="font-family: monospace; color: #8b0000">dig +short</span> - Confirms what IP a hostname currently resolves to (prevents accidentally scanning an out-of-scope CDN or SaaS).</li>
+<li><span style="font-family: monospace; color: #8b0000">whois</span> - Verifies ASN/CIDR ownership before sending active packets.</li>
+</ul>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>4. Output Analysis: Correct vs. Wrong</b></span><br/>
+<span style="color: #0b6b2c"><b>[CORRECT / ACTIONABLE OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">$&nbsp;dig&nbsp;+short&nbsp;app.example.com<br/>
+10.10.10.15<br/>
+$&nbsp;grep&nbsp;-Fx&nbsp;"10.10.10.15"&nbsp;scope_in.txt<br/>
+10.10.10.15</span><br/><br/>
+<b>Why it matters:</b> Confirmed 1-to-1 match between DNS resolution and the signed scope file before any active traffic is sent.<br/><br/>
+
+<span style="color: #b00020"><b>[WRONG / MISLEADING OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">$&nbsp;dig&nbsp;+short&nbsp;blog.example.com<br/>
+104.18.22.45&nbsp;&nbsp;&nbsp;#&nbsp;Cloudflare&nbsp;/&nbsp;Third-Party&nbsp;Shared&nbsp;IP&nbsp;(NOT&nbsp;in&nbsp;scope_in.txt)</span><br/><br/>
+<b>Root cause &amp; fix:</b> Scanning a third-party shared IP or out-of-scope SaaS violates RoE and Bug Bounty policies. Always confirm whether shared cloud/CDN hosts are explicitly authorized.<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>5. Defensive / Blue Team Countermeasures</b></span><br/>
+Organizations should maintain an up-to-date asset inventory, issue dedicated test accounts for pentests, and coordinate deconfliction channels with the SOC.
+</body></html>

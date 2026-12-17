@@ -1,0 +1,54 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>02_Threat_Modeling_and_Safe_Testing</title>
+</head><body>
+<span style="font-size: 14pt; color: #0f3d6e"><b>02_Threat_Modeling_and_Safe_Testing</b></span><br/>
+<span style="color: #555555"><b>Status:</b> [WIP] &nbsp;|&nbsp; <b>Domains:</b> Penetration Testing, AppSec, Architecture</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>1. Core Concept &amp; Senior Context</b></span><br/>
+Threat modeling (STRIDE: Spoofing, Tampering, Repudiation, Info Disclosure, DoS, Elevation of Privilege) prioritizes what matters most, such as auth flows, payment logic, and admin APIs, instead of wasting days on low-impact headers. Safe testing ensures you never lock out production accounts, corrupt database rows, or crash fragile legacy services.<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>2. Architecture / Workflow Diagram</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">[Identify&nbsp;Crown&nbsp;Jewels]&nbsp;(PII&nbsp;DB,&nbsp;Admin&nbsp;Panel,&nbsp;Cloud&nbsp;IAM&nbsp;Keys)<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;|<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;v<br/>
+[Map&nbsp;Trust&nbsp;Boundaries]&nbsp;&nbsp;(Internet&nbsp;--&gt;&nbsp;Reverse&nbsp;Proxy&nbsp;--&gt;&nbsp;App&nbsp;--&gt;&nbsp;Internal&nbsp;DB)<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;|<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;v<br/>
+[Apply&nbsp;STRIDE&nbsp;per&nbsp;Flow]&nbsp;(Auth?&nbsp;Input&nbsp;Validation?&nbsp;Role&nbsp;Separation?)<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;|<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;v<br/>
+[Safe&nbsp;Verification]&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;(Rate-limited&nbsp;tests,&nbsp;test&nbsp;accounts&nbsp;only,&nbsp;read-only&nbsp;PoC)</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>3. Commands &amp; Syntax (Authorized Lab Target)</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">#&nbsp;Example:&nbsp;Rate-limited,&nbsp;tagged&nbsp;HTTP&nbsp;check&nbsp;so&nbsp;Blue&nbsp;Team&nbsp;/&nbsp;WAF&nbsp;knows&nbsp;it&nbsp;is&nbsp;authorized&nbsp;testing<br/>
+curl&nbsp;-s&nbsp;-i&nbsp;-H&nbsp;"X-Authorized-Pentest:&nbsp;Engagement-2026-01"&nbsp;\<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;--limit-rate&nbsp;50k&nbsp;--max-time&nbsp;5&nbsp;\<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;https://app.example.com/api/v1/status</span><br/><br/>
+<b>Flag Breakdown:</b>
+<ul>
+<li><span style="font-family: monospace; color: #8b0000">-H "X-Authorized-Pentest: ..."</span> - Custom header agreed in RoE so SOC can distinguish authorized testing from real threats.</li>
+<li><span style="font-family: monospace; color: #8b0000">--limit-rate 50k</span> - Throttles bandwidth to avoid impacting production availability.</li>
+<li><span style="font-family: monospace; color: #8b0000">--max-time 5</span> - Prevents hanging connections during automated checks.</li>
+</ul>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>4. Output Analysis: Correct vs. Wrong</b></span><br/>
+<span style="color: #0b6b2c"><b>[CORRECT / ACTIONABLE OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">HTTP/1.1&nbsp;200&nbsp;OK<br/>
+Content-Type:&nbsp;application/json<br/>
+X-RateLimit-Remaining:&nbsp;99<br/>
+<br/>
+{"status":"healthy","env":"staging"}</span><br/><br/>
+<b>Why it matters:</b> Clean response on a dedicated staging environment with visible rate-limit headroom and zero service disruption.<br/><br/>
+
+<span style="color: #b00020"><b>[WRONG / MISLEADING OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">HTTP/1.1&nbsp;429&nbsp;Too&nbsp;Many&nbsp;Requests<br/>
+Retry-After:&nbsp;3600<br/>
+{"error":"IP&nbsp;temporarily&nbsp;blocked&nbsp;by&nbsp;WAF"}</span><br/><br/>
+<b>Root cause &amp; fix:</b> Running high-thread scanners without throttling triggers WAF lockouts or degrades production. Reduce concurrency immediately and coordinate allowlisting if testing behind a WAF.<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>5. Defensive / Blue Team Countermeasures</b></span><br/>
+Maintain isolated staging environments that mirror production auth/logic, enforce per-account rate limiting, and require read-only PoCs for sensitive data.
+</body></html>
