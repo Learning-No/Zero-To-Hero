@@ -1,0 +1,45 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>03_Routing_VLANs_NAT_and_Proxies</title>
+</head><body>
+<span style="font-size: 14pt; color: #0f3d6e"><b>03_Routing_VLANs_NAT_and_Proxies</b></span><br/>
+<span style="color: #555555"><b>Status:</b> [WIP] &nbsp;|&nbsp; <b>Domains:</b> Network Architecture, Pentest, Blue Team</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>1. Core Concept &amp; Senior Context</b></span><br/>
+NAT translates private RFC1918 subnets (10/8, 172.16/12, 192.168/16) to public IPs. VLANs isolate Layer-2 broadcast domains. Forward proxies govern outbound client traffic, while reverse proxies terminate inbound TLS and enforce WAF policies in the DMZ.<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>2. Architecture / Workflow Diagram</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">[Internet]<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;|<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;v<br/>
+[Edge&nbsp;Firewall&nbsp;/&nbsp;NAT]&nbsp;---&gt;&nbsp;[DMZ&nbsp;Reverse&nbsp;Proxy:&nbsp;10.10.10.15]<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;|<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;(Allowed&nbsp;Port&nbsp;8443&nbsp;Only)<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;v<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[Internal&nbsp;App&nbsp;VLAN:&nbsp;172.16.1.0/24]</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>3. Commands &amp; Syntax (Example Lab Target)</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">#&nbsp;Check&nbsp;exact&nbsp;routing&nbsp;path&nbsp;for&nbsp;a&nbsp;destination&nbsp;subnet<br/>
+ip&nbsp;route&nbsp;get&nbsp;172.16.1.20<br/>
+tracert&nbsp;-d&nbsp;10.10.10.15<br/>
+traceroute&nbsp;-n&nbsp;10.10.10.15</span><br/><br/>
+<b>Flag Breakdown:</b>
+<ul>
+<li><span style="font-family: monospace; color: #8b0000">ip route get</span> - Shows the exact gateway IP and network interface the kernel will use.</li>
+<li><span style="font-family: monospace; color: #8b0000">-d / -n</span> - Disables reverse DNS lookups so hop traces finish fast.</li>
+</ul>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>4. Output Analysis: Correct vs. Wrong</b></span><br/>
+<span style="color: #0b6b2c"><b>[CORRECT / ACTIONABLE OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">172.16.1.20&nbsp;via&nbsp;10.10.10.1&nbsp;dev&nbsp;eth0&nbsp;src&nbsp;10.10.10.50</span><br/><br/>
+<b>Why it matters:</b> Confirms the kernel has a valid gateway route through eth0 to reach the target VLAN.<br/><br/>
+
+<span style="color: #b00020"><b>[WRONG / MISLEADING OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">RTNETLINK&nbsp;answers:&nbsp;Network&nbsp;is&nbsp;unreachable</span><br/><br/>
+<b>Root cause &amp; fix:</b> No route exists for 172.16.1.0/24 or your VPN/lab interface is down; verify ip route before assuming the target is offline.<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>5. Defensive / Blue Team Countermeasures</b></span><br/>
+Enforce strict egress filtering on server VLANs, isolate management VLANs, and monitor proxy logs for unauthorized outbound tunnels.
+</body></html>

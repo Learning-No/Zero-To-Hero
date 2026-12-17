@@ -1,0 +1,42 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>04_Bash_Scripting_and_Tunneling</title>
+</head><body>
+<span style="font-size: 14pt; color: #0f3d6e"><b>04_Bash_Scripting_and_Tunneling</b></span><br/>
+<span style="color: #555555"><b>Status:</b> [WIP] &nbsp;|&nbsp; <b>Domains:</b> Automation, Log Analysis, Lab Operations</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>1. Core Concept &amp; Senior Context</b></span><br/>
+Unix pipelines (awk, grep, sort, uniq, jq) extract signal from massive logs in seconds. Local SSH port forwarding (-L) securely maps a localhost-only lab web app to your workstation browser.<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>2. Architecture / Workflow Diagram</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">Local&nbsp;Browser&nbsp;(127.0.0.1:9000)&nbsp;==[SSH&nbsp;-L&nbsp;9000:127.0.0.1:8080]==&gt;&nbsp;Lab&nbsp;Host&nbsp;(10.10.10.15&nbsp;-&gt;&nbsp;localhost:8080)</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>3. Commands &amp; Syntax (Example Lab Target)</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">#&nbsp;Rank&nbsp;top&nbsp;10&nbsp;client&nbsp;IPs&nbsp;from&nbsp;an&nbsp;HTTP&nbsp;access&nbsp;log<br/>
+awk&nbsp;'{print&nbsp;$1}'&nbsp;access.log&nbsp;|&nbsp;sort&nbsp;|&nbsp;uniq&nbsp;-c&nbsp;|&nbsp;sort&nbsp;-nr&nbsp;|&nbsp;head&nbsp;-n&nbsp;10<br/>
+<br/>
+#&nbsp;Forward&nbsp;an&nbsp;internal&nbsp;lab&nbsp;dashboard&nbsp;safely&nbsp;to&nbsp;localhost:9000<br/>
+ssh&nbsp;-N&nbsp;-L&nbsp;127.0.0.1:9000:127.0.0.1:8080&nbsp;analyst@10.10.10.15</span><br/><br/>
+<b>Flag Breakdown:</b>
+<ul>
+<li><span style="font-family: monospace; color: #8b0000">sort | uniq -c | sort -nr</span> - Sorts, counts unique lines, then sorts numerically descending.</li>
+<li><span style="font-family: monospace; color: #8b0000">-N -L</span> - Opens a tunnel without a remote shell, bound strictly to 127.0.0.1.</li>
+</ul>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>4. Output Analysis: Correct vs. Wrong</b></span><br/>
+<span style="color: #0b6b2c"><b>[CORRECT / ACTIONABLE OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">&nbsp;&nbsp;&nbsp;4821&nbsp;10.10.14.5<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;312&nbsp;10.10.10.22</span><br/><br/>
+<b>Why it matters:</b> Instantly reveals the heaviest traffic source (e.g., a scanner or misbehaving client) in seconds.<br/><br/>
+
+<span style="color: #b00020"><b>[WRONG / MISLEADING OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1&nbsp;10.10.14.5<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1&nbsp;10.10.10.22<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1&nbsp;10.10.14.5</span><br/><br/>
+<b>Root cause &amp; fix:</b> Running uniq -c without sort first fails to group non-adjacent identical lines, producing wrong counts.<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>5. Defensive / Blue Team Countermeasures</b></span><br/>
+Set AllowTcpForwarding no in sshd_config on production hosts where SSH tunneling is unnecessary.
+</body></html>

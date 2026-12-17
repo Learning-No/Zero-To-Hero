@@ -1,0 +1,24 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>04_SQL_JavaScript_and_PowerShell</title>
+</head><body>
+<b>Status:</b> [WIP] | <b>Domains:</b> Bug Bounty, Web Pentest, Blue Team<br/><br/>
+<b>1. Core Concept</b><br/>
+<b>SQL</b> powers backend databases (understand parameterized queries vs. string concatenation). <b>JavaScript</b> drives client-side SPAs (reading minified JS bundles reveals hidden API routes and auth logic). <b>PowerShell</b> is object-oriented Windows automation used heavily by both admins and defenders.<br/><br/>
+<b>2. Diagram / Workflow (JavaScript Endpoint Auditing)</b><br/>
+<tt>
+Browser DevTools / curl app.js --&gt; Beautify JS --&gt; Search "/api/", "fetch(", "token" --&gt; Map Hidden Endpoints
+</tt><br/><br/>
+<b>3. Commands &amp; Syntax (Example Target: https://app.example.com/static/main.js)</b><br/>
+<tt>
+curl -s https://app.example.com/static/main.js | grep -Eo "(/api/v[0-9]/[a-zA-Z0-9_/-]+)" | sort -u<br/>
+Get-Command -Module Microsoft.PowerShell.Security   # Inspect Windows security cmdlets
+</tt><br/><br/>
+<b>4. Correct vs. Wrong Output</b><br/>
+- <b>Correct:</b> Clean deduplicated list of real API paths (<tt>/api/v1/users</tt>, <tt>/api/v1/billing/export</tt>) to test against authorization controls.<br/>
+- <b>Wrong:</b> Treating every regex match from JS libraries (like React/Lodash internal paths) as a live backend endpoint without verifying HTTP responses.<br/><br/>
+<b>5. Defensive / Blue Team Notes</b><br/>
+Always use parameterized SQL queries, never ship internal admin routes or API keys in frontend JS bundles, and enable PowerShell Constrained Language Mode where appropriate.
+</body></html>

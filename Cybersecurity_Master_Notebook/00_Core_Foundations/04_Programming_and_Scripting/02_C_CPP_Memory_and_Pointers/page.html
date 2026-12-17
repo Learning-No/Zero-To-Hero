@@ -1,0 +1,24 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>02_C_CPP_Memory_and_Pointers</title>
+</head><body>
+<b>Status:</b> [WIP] | <b>Domains:</b> Vulnerability Research, Malware Analysis, Secure Coding<br/><br/>
+<b>1. Core Concept</b><br/>
+C and C++ give direct control over process memory: the <b>Stack</b> (local variables, return addressesâ€”LIFO), the <b>Heap</b> (dynamic allocations via malloc/free), and <b>Pointers</b> (raw memory addresses). Unbounded copies (<tt>strcpy</tt>, <tt>gets</tt>) or freeing memory twice cause memory-safety bugs.<br/><br/>
+<b>2. Diagram / Workflow (Process Virtual Memory Layout)</b><br/>
+<tt>
+[High Addr] Stack (grows down) --&gt; [Free Space] &lt;-- Heap (grows up) | BSS/Data (Globals) | Text (Code) [Low Addr]
+</tt><br/><br/>
+<b>3. Commands &amp; Syntax (Safe Lab Compilation &amp; Hardening Check)</b><br/>
+<tt>
+gcc -Wall -Wextra -fstack-protector-strong -D_FORTIFY_SOURCE=2 -pie -fPIE app.c -o app<br/>
+checksec --file=./app   # Inspect binary mitigations (RELRO, Canary, NX, PIE)
+</tt><br/><br/>
+<b>4. Correct vs. Wrong Output</b><br/>
+- <b>Correct / Hardened:</b> <tt>Full RELRO | Canary found | NX enabled | PIE enabled</tt> (All modern compiler mitigations active).<br/>
+- <b>Wrong / Vulnerable Build:</b> <tt>No canary found | NX disabled | No PIE</tt> (Leaves the binary exposed to classic memory corruption).<br/><br/>
+<b>5. Defensive / Blue Team Notes</b><br/>
+Enforce compiler hardening flags in CI/CD, run AddressSanitizer (<tt>-fsanitize=address</tt>) during QA, and prefer memory-safe languages (Rust, Go) for new parsers.
+</body></html>

@@ -1,0 +1,23 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>02_WinAPI_NativeAPI_and_Syscalls</title>
+</head><body>
+<b>Status:</b> [WIP] | <b>Domains:</b> Windows Architecture, Blue Team, Malware Analysis<br/><br/>
+<b>1. Core Concept</b><br/>
+Windows programs invoke high-level Win32 APIs (<tt>kernel32.dll</tt>), which pass through Native APIs (<tt>ntdll.dll</tt>) before transitioning from User Mode (Ring 3) to Kernel Mode (Ring 0) via syscalls handled by <tt>ntoskrnl.exe</tt>. Modern EDRs inspect activity using both user-mode telemetry and kernel callbacks.<br/><br/>
+<b>2. Diagram / Workflow (User-to-Kernel Call Path)</b><br/>
+<tt>
+App.exe --&gt; kernel32.dll (CreateProcessW) --&gt; ntdll.dll (NtCreateUserProcess) ==[SYSCALL]==&gt; ntoskrnl.exe
+</tt><br/><br/>
+<b>3. Commands &amp; Syntax (PowerShell Module Audit)</b><br/>
+<tt>
+Get-Process -Name notepad | Select-Object -ExpandProperty Modules | Select-Object ModuleName, FileName
+</tt><br/><br/>
+<b>4. Correct vs. Wrong Output</b><br/>
+- <b>Correct / Healthy:</b> Standard signed DLLs loaded from <tt>C:\Windows\System32\</tt>.<br/>
+- <b>Wrong / Suspicious:</b> Unsigned DLLs loaded from <tt>C:\Users\Public\</tt> or <tt>%TEMP%</tt> inside a legitimate signed executable (a classic DLL sideloading indicator).<br/><br/>
+<b>5. Defensive / Blue Team Notes</b><br/>
+Combine Sysmon Event ID 7 (ImageLoad), Code Integrity policies (WDAC), and kernel-level EDR telemetry to catch untrusted module loads.
+</body></html>

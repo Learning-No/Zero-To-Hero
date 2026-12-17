@@ -1,0 +1,46 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>01_OSI_TCPIP_and_Subnetting</title>
+</head><body>
+<span style="font-size: 14pt; color: #0f3d6e"><b>01_OSI_TCPIP_and_Subnetting</b></span><br/>
+<span style="color: #555555"><b>Status:</b> [WIP] &nbsp;|&nbsp; <b>Domains:</b> Pentest, Bug Bounty, Blue Team, Network Architecture</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>1. Core Concept &amp; Senior Context</b></span><br/>
+Packets move through encapsulated layers: L2 (Ethernet/MAC), L3 (IP routing), L4 (TCP/UDP ports), and L7 (HTTP/DNS/TLS). CIDR subnetting (/24 = 254 hosts, /16 = 65,534 hosts) defines exact network boundaries. In pentesting and Bug Bounty, CIDR defines scope; in Blue Team defense, it defines VLAN isolation and firewall zones.<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>2. Architecture / Workflow Diagram</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">Analyst&nbsp;(10.10.14.5)<br/>
+&nbsp;&nbsp;&nbsp;|--[SYN&nbsp;Port&nbsp;443]----&gt;&nbsp;Lab&nbsp;Host&nbsp;(10.10.10.15)&nbsp;--[SYN-ACK]--&gt;&nbsp;OPEN&nbsp;(Service&nbsp;Listening)<br/>
+&nbsp;&nbsp;&nbsp;|--[SYN&nbsp;Port&nbsp;8080]---&gt;&nbsp;Lab&nbsp;Host&nbsp;(10.10.10.15)&nbsp;--[RST-ACK]--&gt;&nbsp;CLOSED&nbsp;(No&nbsp;Listener)<br/>
+&nbsp;&nbsp;&nbsp;|--[SYN&nbsp;Port&nbsp;3389]---&gt;&nbsp;Lab&nbsp;Host&nbsp;(10.10.10.15)&nbsp;--[TIMEOUT]--&gt;&nbsp;FILTERED&nbsp;(Firewalled)</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>3. Commands &amp; Syntax (Example Lab Target)</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">#&nbsp;Linux:&nbsp;Inspect&nbsp;interfaces,&nbsp;subnets,&nbsp;and&nbsp;routing&nbsp;table<br/>
+ip&nbsp;addr&nbsp;show&nbsp;&amp;&amp;&nbsp;ip&nbsp;route&nbsp;show<br/>
+ipcalc&nbsp;10.10.10.15/24<br/>
+<br/>
+#&nbsp;Windows&nbsp;PowerShell:&nbsp;Verify&nbsp;exact&nbsp;TCP&nbsp;port&nbsp;reachability<br/>
+Test-NetConnection&nbsp;-ComputerName&nbsp;10.10.10.15&nbsp;-Port&nbsp;443</span><br/><br/>
+<b>Flag Breakdown:</b>
+<ul>
+<li><span style="font-family: monospace; color: #8b0000">ipcalc 10.10.10.15/24</span> - Calculates network ID, broadcast address, and usable host range cleanly.</li>
+<li><span style="font-family: monospace; color: #8b0000">-Port 443</span> - Tests an actual TCP 3-way handshake rather than relying on ICMP ping.</li>
+</ul>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>4. Output Analysis: Correct vs. Wrong</b></span><br/>
+<span style="color: #0b6b2c"><b>[CORRECT / ACTIONABLE OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">ComputerName&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;:&nbsp;10.10.10.15<br/>
+RemotePort&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;:&nbsp;443<br/>
+TcpTestSucceeded&nbsp;:&nbsp;True</span><br/><br/>
+<b>Why it matters:</b> Confirms the full TCP 3-way handshake succeeded on port 443, proving both routing and the listening service are live.<br/><br/>
+
+<span style="color: #b00020"><b>[WRONG / MISLEADING OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">Pinging&nbsp;10.10.10.15&nbsp;with&nbsp;32&nbsp;bytes&nbsp;of&nbsp;data:<br/>
+Request&nbsp;timed&nbsp;out.</span><br/><br/>
+<b>Root cause &amp; fix:</b> Beginners assume a host is offline when ping times out. Most production firewalls drop ICMP echo while still serving HTTPS on 443.<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>5. Defensive / Blue Team Countermeasures</b></span><br/>
+Enforce default-deny inbound firewall policies, isolate management ports (SSH/RDP) onto restricted admin VLANs, and alert on rapid SYN sweeps across closed ports.
+</body></html>

@@ -1,0 +1,25 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>02_Docker_and_Kubernetes_Internals</title>
+</head><body>
+<b>Status:</b> [WIP] | <b>Domains:</b> Container Security, Pentest, Blue Team<br/><br/>
+<b>1. Core Concept</b><br/>
+Containers are NOT virtual machinesâ€”they share the host Linux kernel and rely on <b>Namespaces</b> (isolation of PID/net/mount) and <b>Cgroups</b> (CPU/RAM limits). Kubernetes orchestrates containers into Pods with RBAC, NetworkPolicies, and Secrets stored in etcd.<br/><br/>
+<b>2. Diagram / Workflow (Container Isolation Boundary)</b><br/>
+<tt>
+Container Process (Non-Root User) --&gt; Namespaces + Seccomp + AppArmor --&gt; Shared Host Linux Kernel
+</tt><br/><br/>
+<b>3. Commands &amp; Syntax (Container &amp; Cluster Audit)</b><br/>
+<tt>
+docker inspect --format '{{.HostConfig.Privileged}} {{.Config.User}}' &lt;container_id&gt;<br/>
+kubectl auth can-i --list<br/>
+kubectl get pods -A -o jsonpath='{range .items[*]}{.metadata.name}{" -> privileged:"}{.spec.containers[*].securityContext.privileged}{"\n"}{end}'
+</tt><br/><br/>
+<b>4. Correct vs. Wrong Output</b><br/>
+- <b>Correct / Hardened:</b> <tt>false appuser</tt> (Non-privileged container running as a non-root user with minimal RBAC).<br/>
+- <b>Wrong / Critical Risk:</b> <tt>true root</tt> (Privileged container or mounted <tt>/var/run/docker.sock</tt> breaks container isolation and effectively grants host root).<br/><br/>
+<b>5. Defensive / Blue Team Notes</b><br/>
+Run containers as non-root with <tt>readOnlyRootFilesystem: true</tt>, drop all Linux capabilities (<tt>drop: ["ALL"]</tt>), enforce Pod Security Standards, and never mount <tt>docker.sock</tt> into untrusted pods.
+</body></html>

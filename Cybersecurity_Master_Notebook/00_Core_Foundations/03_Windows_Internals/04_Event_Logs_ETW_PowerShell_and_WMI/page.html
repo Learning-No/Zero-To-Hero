@@ -1,0 +1,24 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>04_Event_Logs_ETW_PowerShell_and_WMI</title>
+</head><body>
+<b>Status:</b> [WIP] | <b>Domains:</b> Blue Team, SOC, DFIR<br/><br/>
+<b>1. Core Concept</b><br/>
+Windows records security telemetry through Event Tracing for Windows (ETW) into <tt>.evtx</tt> logs. Core Event IDs to memorize: 4624 (Successful Logon), 4625 (Failed Logon), 4688 (Process Creation), 4104 (PowerShell Script Block), and 4768/4769 (Kerberos TGT/TGS).<br/><br/>
+<b>2. Diagram / Workflow (Telemetry Pipeline)</b><br/>
+<tt>
+OS / PowerShell / Sysmon --&gt; ETW Providers --&gt; .evtx Event Logs --&gt; Log Forwarder --&gt; SIEM / SOC Alerting
+</tt><br/><br/>
+<b>3. Commands &amp; Syntax (Elevated PowerShell)</b><br/>
+<tt>
+Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4624} -MaxEvents 5 | Select-Object TimeCreated, Id<br/>
+Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-PowerShell/Operational'; Id=4104} -MaxEvents 5
+</tt><br/><br/>
+<b>4. Correct vs. Wrong Output</b><br/>
+- <b>Correct:</b> Returns recent timestamped logon or PowerShell execution records.<br/>
+- <b>Wrong:</b> <tt>Attempted to perform an unauthorized operation</tt> (Reading the Security log requires an Administrator PowerShell window; Event 4104 requires Script Block Logging enabled in GPO).<br/><br/>
+<b>5. Defensive / Blue Team Notes</b><br/>
+Enable Command-Line Process Auditing on Event 4688, turn on PowerShell Script Block Logging (4104), and forward logs off-host continuously.
+</body></html>

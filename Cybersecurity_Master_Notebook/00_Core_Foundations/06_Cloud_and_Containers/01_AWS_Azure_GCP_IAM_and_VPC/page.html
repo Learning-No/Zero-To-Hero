@@ -1,0 +1,26 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>01_AWS_Azure_GCP_IAM_and_VPC</title>
+</head><body>
+<b>Status:</b> [WIP] | <b>Domains:</b> Cloud Security, Pentest, Bug Bounty, Blue Team<br/><br/>
+<b>1. Core Concept</b><br/>
+Cloud security is built on <b>IAM</b> (who can perform which API action on which resource) and <b>VPC Networking</b> (Security Groups, NACLs, private subnets). Most cloud breaches stem from over-privileged IAM roles, public storage buckets, or SSRF reaching Instance Metadata Services (IMDSv1).<br/><br/>
+<b>2. Diagram / Workflow (Cloud Identity &amp; Metadata)</b><br/>
+<tt>
+EC2 / VM Instance --&gt; Requests Temp Creds from 169.254.169.254 (IMDSv2 requires PUT session token)<br/>
+  --&gt; Calls Cloud API (S3/Blob) --&gt; IAM Policy Evaluates Explicit Deny &gt; Explicit Allow
+</tt><br/><br/>
+<b>3. Commands &amp; Syntax (Authorized Cloud Audit)</b><br/>
+<tt>
+aws sts get-caller-identity<br/>
+aws s3api get-public-access-block --bucket example-corp-bucket<br/>
+az account show
+</tt><br/><br/>
+<b>4. Correct vs. Wrong Output</b><br/>
+- <b>Correct / Hardened:</b> <tt>BlockPublicAcls: true, IgnorePublicAcls: true, BlockPublicPolicy: true, RestrictPublicBuckets: true</tt>.<br/>
+- <b>Wrong / Misconfigured:</b> <tt>NoSuchPublicAccessBlockConfiguration</tt> combined with wildcard IAM policies (<tt>"Action": "*", "Resource": "*"</tt>).<br/><br/>
+<b>5. Defensive / Blue Team Notes</b><br/>
+Enforce IMDSv2 (hop limit 1), block public S3/Blob access at the account level, apply least-privilege IAM roles, and stream CloudTrail/Activity Logs to your SIEM.
+</body></html>

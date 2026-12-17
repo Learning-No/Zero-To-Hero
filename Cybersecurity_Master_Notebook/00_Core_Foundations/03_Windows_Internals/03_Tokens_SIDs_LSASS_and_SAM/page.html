@@ -1,0 +1,24 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>03_Tokens_SIDs_LSASS_and_SAM</title>
+</head><body>
+<b>Status:</b> [WIP] | <b>Domains:</b> Windows Security, Blue Team, Pentest<br/><br/>
+<b>1. Core Concept</b><br/>
+Every Windows process runs with an Access Token containing its Security Identifier (SID), group memberships, integrity level (Low/Medium/High/System), and privileges. Local credential storage resides in SAM, while LSASS enforces authentication policy and manages active logon sessions.<br/><br/>
+<b>2. Diagram / Workflow (Token Assignment)</b><br/>
+<tt>
+User Logon --&gt; LSASS Verification --&gt; Access Token Created (SID + Groups + Privileges) --&gt; Assigned to Process
+</tt><br/><br/>
+<b>3. Commands &amp; Syntax (PowerShell)</b><br/>
+<tt>
+whoami /all<br/>
+Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\Lsa" -Name RunAsPPL
+</tt><br/><br/>
+<b>4. Correct vs. Wrong Output</b><br/>
+- <b>Correct / Hardened:</b> <tt>RunAsPPL : 1</tt> (Confirms LSA Protection is enabled to shield credential memory from unauthorized access).<br/>
+- <b>Wrong / Weak Baseline:</b> <tt>RunAsPPL</tt> unset or <tt>0</tt>, or service accounts running with unnecessary administrative privileges.<br/><br/>
+<b>5. Defensive / Blue Team Notes</b><br/>
+Enable Credential Guard and LSA Protection (<tt>RunAsPPL=1</tt>), enforce least privilege for service accounts, and monitor Sysmon Event ID 10 for unauthorized process access.
+</body></html>

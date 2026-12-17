@@ -1,0 +1,44 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>01_Filesystem_Permissions_ACLs_Capabilities</title>
+</head><body>
+<span style="font-size: 14pt; color: #0f3d6e"><b>01_Filesystem_Permissions_ACLs_Capabilities</b></span><br/>
+<span style="color: #555555"><b>Status:</b> [WIP] &nbsp;|&nbsp; <b>Domains:</b> Linux Auditing, Pentest, Blue Team</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>1. Core Concept &amp; Senior Context</b></span><br/>
+Linux controls access via rwx bits (Owner/Group/Other), special bits (SUID 4000, SGID 2000, Sticky 1000), POSIX ACLs (getfacl), and Linux Capabilities (getcap), which grant granular kernel permissions to specific binaries without full root SUID.<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>2. Architecture / Workflow Diagram</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">[Current&nbsp;User&nbsp;(id)]<br/>
+&nbsp;&nbsp;&nbsp;|---&gt;&nbsp;Audit&nbsp;SUID/SGID&nbsp;Binaries&nbsp;(find&nbsp;/&nbsp;-perm&nbsp;-4000)<br/>
+&nbsp;&nbsp;&nbsp;|---&gt;&nbsp;Audit&nbsp;File&nbsp;Capabilities&nbsp;&nbsp;(getcap&nbsp;-r&nbsp;/)<br/>
+&nbsp;&nbsp;&nbsp;|---&gt;&nbsp;Audit&nbsp;Extended&nbsp;ACLs&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;(getfacl)</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>3. Commands &amp; Syntax (Example Lab Target)</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">id<br/>
+find&nbsp;/&nbsp;-perm&nbsp;-4000&nbsp;-type&nbsp;f&nbsp;2&gt;/dev/null<br/>
+getcap&nbsp;-r&nbsp;/&nbsp;2&gt;/dev/null<br/>
+getfacl&nbsp;/etc/shadow</span><br/><br/>
+<b>Flag Breakdown:</b>
+<ul>
+<li><span style="font-family: monospace; color: #8b0000">-perm -4000</span> - Finds files with the SUID bit set.</li>
+<li><span style="font-family: monospace; color: #8b0000">2&gt;/dev/null</span> - Redirects stderr permission errors away so real findings stay visible.</li>
+<li><span style="font-family: monospace; color: #8b0000">getcap -r /</span> - Recursively lists binaries with Linux kernel capabilities.</li>
+</ul>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>4. Output Analysis: Correct vs. Wrong</b></span><br/>
+<span style="color: #0b6b2c"><b>[CORRECT / ACTIONABLE OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">/usr/bin/ping&nbsp;cap_net_raw=ep</span><br/><br/>
+<b>Why it matters:</b> cap_net_raw=ep on ping is a standard baseline. Any unexpected capability (such as cap_setuid=ep on an interpreter) stands out immediately as a critical misconfiguration.<br/><br/>
+
+<span style="color: #b00020"><b>[WRONG / MISLEADING OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">find:&nbsp;'/proc/1/fd':&nbsp;Permission&nbsp;denied<br/>
+/usr/bin/passwd<br/>
+/usr/bin/su</span><br/><br/>
+<b>Root cause &amp; fix:</b> Omitting 2>/dev/null buries real output in stderr noise, and reporting default OS binaries like passwd/su is a beginner false positive.<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>5. Defensive / Blue Team Countermeasures</b></span><br/>
+Mount /tmp and /var/tmp with noexec,nosuid,nodev and regularly diff SUID/capability inventories against a hardened baseline.
+</body></html>

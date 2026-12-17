@@ -1,0 +1,42 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>02_Processes_Systemd_and_Proc</title>
+</head><body>
+<span style="font-size: 14pt; color: #0f3d6e"><b>02_Processes_Systemd_and_Proc</b></span><br/>
+<span style="color: #555555"><b>Status:</b> [WIP] &nbsp;|&nbsp; <b>Domains:</b> Blue Team, DFIR, Linux Admin</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>1. Core Concept &amp; Senior Context</b></span><br/>
+The /proc/<PID>/ virtual filesystem exposes ground-truth process metadata: actual executable path (exe), arguments (cmdline), and open file descriptors (fd). Systemd manages background services and recurring timers under /etc/systemd/system/.<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>2. Architecture / Workflow Diagram</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">ps&nbsp;auxf&nbsp;(Process&nbsp;Tree)<br/>
+&nbsp;&nbsp;&nbsp;|---&gt;&nbsp;Verify&nbsp;/proc/&lt;PID&gt;/exe&nbsp;(True&nbsp;binary&nbsp;path&nbsp;on&nbsp;disk)<br/>
+&nbsp;&nbsp;&nbsp;|---&gt;&nbsp;Inspect&nbsp;/proc/&lt;PID&gt;/fd&nbsp;(Open&nbsp;sockets&nbsp;&amp;&nbsp;files)<br/>
+&nbsp;&nbsp;&nbsp;|---&gt;&nbsp;Review&nbsp;systemd&nbsp;unit&nbsp;&nbsp;&nbsp;(systemctl&nbsp;cat&nbsp;&lt;service&gt;)</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>3. Commands &amp; Syntax (Example Lab Target)</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">ps&nbsp;auxf<br/>
+ls&nbsp;-la&nbsp;/proc/1422/exe&nbsp;/proc/1422/fd<br/>
+systemctl&nbsp;list-timers&nbsp;--all<br/>
+systemctl&nbsp;cat&nbsp;nginx.service</span><br/><br/>
+<b>Flag Breakdown:</b>
+<ul>
+<li><span style="font-family: monospace; color: #8b0000">ps auxf</span> - Displays the parent-child process forest (f = tree view).</li>
+<li><span style="font-family: monospace; color: #8b0000">/proc/PID/exe</span> - Kernel symlink to the true binary (cannot be spoofed via argv[0]).</li>
+<li><span style="font-family: monospace; color: #8b0000">list-timers --all</span> - Reveals scheduled systemd tasks often missed when only checking crontab.</li>
+</ul>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>4. Output Analysis: Correct vs. Wrong</b></span><br/>
+<span style="color: #0b6b2c"><b>[CORRECT / ACTIONABLE OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">lrwxrwxrwx&nbsp;1&nbsp;www-data&nbsp;www-data&nbsp;0&nbsp;Dec&nbsp;11&nbsp;16:00&nbsp;/proc/1422/exe&nbsp;-&gt;&nbsp;/usr/bin/node</span><br/><br/>
+<b>Why it matters:</b> Confirms PID 1422 is genuinely running the expected system Node.js binary.<br/><br/>
+
+<span style="color: #b00020"><b>[WRONG / MISLEADING OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">lrwxrwxrwx&nbsp;1&nbsp;www-data&nbsp;www-data&nbsp;0&nbsp;Dec&nbsp;11&nbsp;16:00&nbsp;/proc/1422/exe&nbsp;-&gt;&nbsp;/tmp/update&nbsp;(deleted)</span><br/><br/>
+<b>Root cause &amp; fix:</b> Seeing (deleted) next to /proc/<PID>/exe means the binary was deleted from disk while still running in RAM - a classic DFIR indicator.<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>5. Defensive / Blue Team Countermeasures</b></span><br/>
+Harden systemd units with NoNewPrivileges=true, ProtectSystem=strict, and PrivateTmp=true, and monitor process creation with auditd or eBPF.
+</body></html>

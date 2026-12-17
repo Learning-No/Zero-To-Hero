@@ -1,0 +1,24 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>01_Registry_NTFS_and_ADS</title>
+</head><body>
+<b>Status:</b> [WIP] | <b>Domains:</b> Blue Team, DFIR, Windows Hardening<br/><br/>
+<b>1. Core Concept</b><br/>
+The Windows Registry (<tt>HKLM</tt>, <tt>HKCU</tt>) holds system settings and startup persistence locations (Run/RunOnce keys). NTFS files can store Alternate Data Streams (ADS), such as <tt>Zone.Identifier</tt> (Mark-of-the-Web), which helps forensic analysts trace where a downloaded file came from.<br/><br/>
+<b>2. Diagram / Workflow (NTFS Streams)</b><br/>
+<tt>
+report.pdf --&gt; Primary Data Stream (::$DATA) + Metadata Stream (:Zone.Identifier / HostUrl)
+</tt><br/><br/>
+<b>3. Commands &amp; Syntax (PowerShell)</b><br/>
+<tt>
+Get-ItemProperty "HKLM:\Software\Microsoft\Windows\CurrentVersion\Run"<br/>
+Get-Item -Path "$env:USERPROFILE\Downloads\*" -Stream *
+</tt><br/><br/>
+<b>4. Correct vs. Wrong Output</b><br/>
+- <b>Correct:</b> <tt>Stream : Zone.Identifier | Length : 112</tt> (Shows Mark-of-the-Web provenance is preserved).<br/>
+- <b>Wrong:</b> Using basic <tt>dir</tt> without <tt>/R</tt> (Standard directory listings hide Alternate Data Streams completely).<br/><br/>
+<b>5. Defensive / Blue Team Notes</b><br/>
+Monitor Registry Run keys with Sysmon Event IDs 12/13/14 and inspect unexpected ADS entries during incident response.
+</body></html>

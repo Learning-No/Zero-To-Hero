@@ -1,0 +1,26 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>02_OAuth2_OIDC_SAML_JWT_and_MFA</title>
+</head><body>
+<b>Status:</b> [WIP] | <b>Domains:</b> Bug Bounty, Web/API Pentest, Identity Security<br/><br/>
+<b>1. Core Concept</b><br/>
+<b>OAuth 2.0</b> delegates authorization (access tokens); <b>OIDC</b> adds identity on top via JWT ID tokens; <b>SAML 2.0</b> handles enterprise XML SSO. <b>JWTs</b> have three Base64URL parts (<tt>Header.Payload.Signature</tt>)â€”anyone can decode the payload, so security depends 100% on server-side signature and claim validation.<br/><br/>
+<b>2. Diagram / Workflow (JWT Server Validation)</b><br/>
+<tt>
+Bearer JWT --&gt; Parse Header/Claims --&gt; Verify Signature (Strict alg Allowlist) + Check exp/iss/aud --&gt; Allow or 401
+</tt><br/><br/>
+<b>3. Commands &amp; Syntax (Example Target: https://api.example.com/v1/profile)</b><br/>
+<tt>
+# Safely inspect JWT payload claims<br/>
+echo "&lt;JWT_PAYLOAD_PART&gt;" | tr '_-' '/+' | base64 -d 2&gt;/dev/null | jq .<br/>
+# Verify API rejects invalid/expired tokens<br/>
+curl -i -s -H "Authorization: Bearer &lt;EXPIRED_OR_TEST_TOKEN&gt;" https://api.example.com/v1/profile
+</tt><br/><br/>
+<b>4. Correct vs. Wrong Output</b><br/>
+- <b>Correct / Secure:</b> <tt>HTTP/1.1 401 Unauthorized | {"error": "Invalid or expired token"}</tt>.<br/>
+- <b>Wrong / Vulnerable:</b> Returning <tt>HTTP/1.1 200 OK</tt> with user data for an expired, unsigned, or cross-tenant tokenâ€”a high-severity Bug Bounty / Pentest finding.<br/><br/>
+<b>5. Defensive / Blue Team Notes</b><br/>
+Enforce strict OAuth <tt>redirect_uri</tt> exact matching, PKCE, short-lived JWTs, explicit server-side algorithm allowlists (RS256/ES256), and phishing-resistant MFA (FIDO2/WebAuthn).
+</body></html>

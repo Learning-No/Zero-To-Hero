@@ -1,0 +1,50 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>02_DNS_HTTP_HTTPS_and_TLS</title>
+</head><body>
+<span style="font-size: 14pt; color: #0f3d6e"><b>02_DNS_HTTP_HTTPS_and_TLS</b></span><br/>
+<span style="color: #555555"><b>Status:</b> [WIP] &nbsp;|&nbsp; <b>Domains:</b> Bug Bounty, Web Pentest, Blue Team</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>1. Core Concept &amp; Senior Context</b></span><br/>
+DNS resolves names to IPs (A/AAAA), mail servers (MX), aliases (CNAME), and policies (TXT/SPF/DMARC). Reverse proxies host multiple apps on one IP by reading the HTTP Host header and TLS SNI. Inspecting TLS Subject Alternative Names (SANs) often uncovers additional in-scope subdomains.<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>2. Architecture / Workflow Diagram</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">Request:&nbsp;https://10.10.10.15/&nbsp;+&nbsp;Header&nbsp;"Host:&nbsp;staging.example.com"<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;|<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;v<br/>
+[Reverse&nbsp;Proxy&nbsp;/&nbsp;Nginx]&nbsp;--(Reads&nbsp;Host&nbsp;Header&nbsp;&amp;&nbsp;TLS&nbsp;SNI)--&gt;&nbsp;Routes&nbsp;to&nbsp;Staging&nbsp;Backend<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;(Instead&nbsp;of&nbsp;Default&nbsp;App)</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>3. Commands &amp; Syntax (Example Lab Target)</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">#&nbsp;1.&nbsp;Inspect&nbsp;DNS&nbsp;records<br/>
+dig&nbsp;+noall&nbsp;+answer&nbsp;lab.example.local&nbsp;A&nbsp;MX&nbsp;TXT&nbsp;NS<br/>
+<br/>
+#&nbsp;2.&nbsp;Test&nbsp;virtual&nbsp;host&nbsp;routing&nbsp;and&nbsp;inspect&nbsp;response&nbsp;headers<br/>
+curl&nbsp;-i&nbsp;-s&nbsp;-k&nbsp;-L&nbsp;-H&nbsp;"Host:&nbsp;staging.example.com"&nbsp;https://10.10.10.15/<br/>
+<br/>
+#&nbsp;3.&nbsp;Inspect&nbsp;TLS&nbsp;certificate&nbsp;Subject&nbsp;Alternative&nbsp;Names&nbsp;(SANs)<br/>
+openssl&nbsp;s_client&nbsp;-connect&nbsp;10.10.10.15:443&nbsp;-servername&nbsp;lab.example.local&nbsp;&lt;/dev/null&nbsp;2&gt;/dev/null&nbsp;|&nbsp;openssl&nbsp;x509&nbsp;-noout&nbsp;-text&nbsp;|&nbsp;grep&nbsp;-E&nbsp;"Subject:|DNS:"</span><br/><br/>
+<b>Flag Breakdown:</b>
+<ul>
+<li><span style="font-family: monospace; color: #8b0000">-i -s -k -L</span> - Shows headers (-i), hides progress bar (-s), allows lab self-signed certs (-k), follows redirects (-L).</li>
+<li><span style="font-family: monospace; color: #8b0000">-H "Host: ..."</span> - Overrides the Host header to test virtual host routing.</li>
+<li><span style="font-family: monospace; color: #8b0000">-servername</span> - Sends the TLS SNI extension so the server returns the right certificate.</li>
+</ul>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>4. Output Analysis: Correct vs. Wrong</b></span><br/>
+<span style="color: #0b6b2c"><b>[CORRECT / ACTIONABLE OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">HTTP/1.1&nbsp;200&nbsp;OK<br/>
+Server:&nbsp;nginx/1.24.0<br/>
+Set-Cookie:&nbsp;session=eyJ...;&nbsp;HttpOnly;&nbsp;Path=/<br/>
+Content-Length:&nbsp;4821</span><br/><br/>
+<b>Why it matters:</b> Distinct Content-Length proves a real virtual host responded, and the missing Secure flag on Set-Cookie is an actionable audit finding.<br/><br/>
+
+<span style="color: #b00020"><b>[WRONG / MISLEADING OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">curl:&nbsp;(60)&nbsp;SSL&nbsp;certificate&nbsp;problem:&nbsp;self-signed&nbsp;certificate</span><br/><br/>
+<b>Root cause &amp; fix:</b> Omitting -k on a lab self-signed certificate aborts curl before HTTP headers load. Always compare Content-Length against a random junk Host header to avoid catch-all false positives.<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>5. Defensive / Blue Team Countermeasures</b></span><br/>
+Enforce TLS 1.2+, HSTS, Secure/HttpOnly/SameSite cookies, remove Server/X-Powered-By banners, and keep internal staging domains off public DNS.
+</body></html>

@@ -1,0 +1,41 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>03_PAM_SSH_and_Firewalls_iptables_nftables</title>
+</head><body>
+<span style="font-size: 14pt; color: #0f3d6e"><b>03_PAM_SSH_and_Firewalls_iptables_nftables</b></span><br/>
+<span style="color: #555555"><b>Status:</b> [WIP] &nbsp;|&nbsp; <b>Domains:</b> Blue Team, Infrastructure Hardening, Pentest</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>1. Core Concept &amp; Senior Context</b></span><br/>
+PAM (/etc/pam.d/) governs modular authentication, OpenSSH (/etc/ssh/sshd_config) controls remote access, and nftables/iptables filter packets in INPUT, OUTPUT, and FORWARD chains.<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>2. Architecture / Workflow Diagram</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">SSH&nbsp;Client&nbsp;---&gt;&nbsp;Host&nbsp;Firewall&nbsp;(nftables&nbsp;INPUT)&nbsp;---&gt;&nbsp;sshd_config&nbsp;Policy&nbsp;---&gt;&nbsp;PAM&nbsp;Stack&nbsp;---&gt;&nbsp;Shell</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>3. Commands &amp; Syntax (Example Lab Target)</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">sudo&nbsp;sshd&nbsp;-T&nbsp;|&nbsp;grep&nbsp;-E&nbsp;"permitrootlogin|passwordauthentication|pubkeyauthentication"<br/>
+sudo&nbsp;nft&nbsp;list&nbsp;ruleset<br/>
+ss&nbsp;-tulpn</span><br/><br/>
+<b>Flag Breakdown:</b>
+<ul>
+<li><span style="font-family: monospace; color: #8b0000">sshd -T</span> - Prints the effective active SSH server config (including included drop-in files).</li>
+<li><span style="font-family: monospace; color: #8b0000">nft list ruleset</span> - Displays the live kernel firewall ruleset.</li>
+<li><span style="font-family: monospace; color: #8b0000">ss -tulpn</span> - Lists listening TCP/UDP sockets with process names and numeric ports.</li>
+</ul>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>4. Output Analysis: Correct vs. Wrong</b></span><br/>
+<span style="color: #0b6b2c"><b>[CORRECT / ACTIONABLE OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">permitrootlogin&nbsp;no<br/>
+passwordauthentication&nbsp;no<br/>
+pubkeyauthentication&nbsp;yes</span><br/><br/>
+<b>Why it matters:</b> Confirms SSH enforces public-key authentication and blocks direct root login.<br/><br/>
+
+<span style="color: #b00020"><b>[WRONG / MISLEADING OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">permitrootlogin&nbsp;yes<br/>
+passwordauthentication&nbsp;yes</span><br/><br/>
+<b>Root cause &amp; fix:</b> Checking only /etc/ssh/sshd_config manually can miss overrides in /etc/ssh/sshd_config.d/*.conf; always verify with sshd -T.<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>5. Defensive / Blue Team Countermeasures</b></span><br/>
+Disable root SSH login and password auth, restrict SSH to jump hosts/VPN subnets, and monitor journalctl -u ssh for failed auth spikes.
+</body></html>

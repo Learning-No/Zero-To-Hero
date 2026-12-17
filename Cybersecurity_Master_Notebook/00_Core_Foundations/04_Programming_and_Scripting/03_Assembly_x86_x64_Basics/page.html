@@ -1,0 +1,25 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>03_Assembly_x86_x64_Basics</title>
+</head><body>
+<b>Status:</b> [WIP] | <b>Domains:</b> Reverse Engineering, Malware Analysis, Vuln Research<br/><br/>
+<b>1. Core Concept</b><br/>
+Reading x86-64 Assembly lets you verify what a compiled binary actually does when source code is unavailable. Key registers: <tt>RIP</tt> (next instruction), <tt>RSP</tt>/<tt>RBP</tt> (stack frame), <tt>RAX</tt> (return value), and argument registers (<tt>RDI, RSI, RDX, RCX</tt> on Linux; <tt>RCX, RDX, R8, R9</tt> on Windows).<br/><br/>
+<b>2. Diagram / Workflow (Static Disassembly Triage)</b><br/>
+<tt>
+Binary (ELF/PE) --&gt; file / strings --&gt; objdump or Ghidra --&gt; Locate main() --&gt; Trace CALLs &amp; CMP/JNZ Branches
+</tt><br/><br/>
+<b>3. Commands &amp; Syntax</b><br/>
+<tt>
+file ./sample_bin<br/>
+objdump -d -M intel ./sample_bin | grep -A 25 "&lt;main&gt;:"<br/>
+readelf -s ./sample_bin | grep FUNC
+</tt><br/><br/>
+<b>4. Correct vs. Wrong Output</b><br/>
+- <b>Correct:</b> Intel syntax (<tt>mov rdi, rax</tt> = destination first, source second), matching Ghidra/x64dbg conventions.<br/>
+- <b>Wrong:</b> Omitting <tt>-M intel</tt> outputs AT&amp;T syntax (<tt>mov %rax, %rdi</tt>), reversing operand order and causing beginners to misread data flow.<br/><br/>
+<b>5. Defensive / Blue Team Notes</b><br/>
+Reverse engineers use disassembly to extract C2 domains, decryption routines, and YARA byte signatures from suspicious binaries in isolated sandboxes.
+</body></html>

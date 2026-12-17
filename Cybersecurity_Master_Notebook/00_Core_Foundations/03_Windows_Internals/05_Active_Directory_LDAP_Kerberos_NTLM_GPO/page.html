@@ -1,0 +1,26 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>05_Active_Directory_LDAP_Kerberos_NTLM_GPO</title>
+</head><body>
+<b>Status:</b> [WIP] | <b>Domains:</b> Enterprise Security, Pentest, Blue Team<br/><br/>
+<b>1. Core Concept</b><br/>
+Active Directory organizes enterprise users, groups, and computers in an LDAP hierarchy, authenticates them via Kerberos (ticket-based) or legacy NTLM, and pushes security baselines through Group Policy Objects (GPOs).<br/><br/>
+<b>2. Diagram / Workflow (Kerberos Ticket Flow)</b><br/>
+<tt>
+Client --[AS-REQ]--&gt; Domain Controller (KDC) --[AS-REP: TGT (4768)]--&gt; Client<br/>
+Client --[TGS-REQ + SPN]--&gt; KDC --[TGS-REP: Service Ticket (4769)]--&gt; Client --[AP-REQ]--&gt; Service (4624)
+</tt><br/><br/>
+<b>3. Commands &amp; Syntax (Domain-Joined Windows)</b><br/>
+<tt>
+nltest /dclist:corp.local<br/>
+nltest /domain_trusts /all_trusts<br/>
+Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4769} -MaxEvents 10 | Select-Object TimeCreated, @{N='Service';E={$_.Properties[2].Value}}, @{N='EncType';E={$_.Properties[4].Value}}
+</tt><br/><br/>
+<b>4. Correct vs. Wrong Output</b><br/>
+- <b>Correct / Healthy:</b> <tt>EncType: 0x12</tt> (Confirms strong AES-256 Kerberos encryption).<br/>
+- <b>Wrong / Alert Signal:</b> High volume of <tt>EncType: 0x17</tt> (legacy RC4) Event 4769 requests across multiple service accounts from one hostâ€”a key Blue Team indicator of abnormal service ticket enumeration.<br/><br/>
+<b>5. Defensive / Blue Team Notes</b><br/>
+Implement Tiered AD Administration, disable NTLMv1, require LDAP signing and channel binding, and migrate service accounts to Group Managed Service Accounts (gMSA).
+</body></html>

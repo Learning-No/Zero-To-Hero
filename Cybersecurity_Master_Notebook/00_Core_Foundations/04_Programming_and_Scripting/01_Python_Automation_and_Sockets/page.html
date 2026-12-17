@@ -1,0 +1,24 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>01_Python_Automation_and_Sockets</title>
+</head><body>
+<b>Status:</b> [WIP] | <b>Domains:</b> Bug Bounty, Pentest, Blue Team Automation<br/><br/>
+<b>1. Core Concept</b><br/>
+Python is the glue language of cybersecurity: <tt>requests</tt> handles HTTP/API automation, <tt>socket</tt> tests raw TCP/UDP services, and <tt>json</tt>/<tt>re</tt> parse logs and API responses at scale. Always set explicit timeouts so scripts never hang on filtered ports.<br/><br/>
+<b>2. Diagram / Workflow (Automated API Check)</b><br/>
+<tt>
+Target List (hosts.txt) --&gt; Python Loop (requests.get + timeout=5) --&gt; Inspect Status/Headers --&gt; Save JSON Report
+</tt><br/><br/>
+<b>3. Commands &amp; Syntax (Example Target: https://api.example.com/health)</b><br/>
+<tt>
+python3 -c "import requests; r=requests.get('https://api.example.com/health', timeout=5); print(r.status_code, r.headers.get('Server'))"<br/>
+python3 -c "import socket; s=socket.create_connection(('10.10.10.15', 443), timeout=3); print('OPEN'); s.close()"
+</tt><br/><br/>
+<b>4. Correct vs. Wrong Output</b><br/>
+- <b>Correct:</b> <tt>200 nginx</tt> or <tt>OPEN</tt> (Fast, deterministic output with clean exception handling).<br/>
+- <b>Wrong:</b> Calling <tt>requests.get(url)</tt> without <tt>timeout=</tt> (A single unresponsive host freezes your entire script indefinitely).<br/><br/>
+<b>5. Defensive / Blue Team Notes</b><br/>
+Use Python to enrich SIEM alerts automatically (e.g., querying VirusTotal/AbuseIPDB APIs or parsing bulk JSON CloudTrail logs).
+</body></html>

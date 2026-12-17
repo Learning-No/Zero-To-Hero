@@ -1,0 +1,41 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>04_Packet_Analysis_Wireshark_tcpdump</title>
+</head><body>
+<span style="font-size: 14pt; color: #0f3d6e"><b>04_Packet_Analysis_Wireshark_tcpdump</b></span><br/>
+<span style="color: #555555"><b>Status:</b> [WIP] &nbsp;|&nbsp; <b>Domains:</b> Blue Team, DFIR, Pentest</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>1. Core Concept &amp; Senior Context</b></span><br/>
+Packet captures (PCAPs) provide ground truth when application logs are missing or altered. Capture filters (BPF syntax in tcpdump) decide what gets written to disk; display filters (Wireshark/tshark) parse protocols like HTTP, DNS, TLS, and Kerberos interactively.<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>2. Architecture / Workflow Diagram</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">[Live&nbsp;NIC]&nbsp;--&gt;&nbsp;tcpdump&nbsp;-w&nbsp;capture.pcap&nbsp;--&gt;&nbsp;[tshark&nbsp;/&nbsp;Wireshark]&nbsp;--&gt;&nbsp;Display&nbsp;Filter&nbsp;--&gt;&nbsp;Follow&nbsp;TCP&nbsp;Stream</span><br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>3. Commands &amp; Syntax (Example Lab Target)</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">#&nbsp;1.&nbsp;Capture&nbsp;full&nbsp;packets&nbsp;for&nbsp;a&nbsp;lab&nbsp;host&nbsp;excluding&nbsp;SSH&nbsp;noise<br/>
+sudo&nbsp;tcpdump&nbsp;-i&nbsp;eth0&nbsp;-nn&nbsp;-s&nbsp;0&nbsp;-w&nbsp;lab_capture.pcap&nbsp;"host&nbsp;10.10.10.15&nbsp;and&nbsp;not&nbsp;port&nbsp;22"<br/>
+<br/>
+#&nbsp;2.&nbsp;Extract&nbsp;HTTP&nbsp;Host&nbsp;and&nbsp;TLS&nbsp;SNI&nbsp;domains&nbsp;cleanly&nbsp;with&nbsp;tshark<br/>
+tshark&nbsp;-r&nbsp;lab_capture.pcap&nbsp;-Y&nbsp;"http.request&nbsp;||&nbsp;tls.handshake.type&nbsp;==&nbsp;1"&nbsp;-T&nbsp;fields&nbsp;-e&nbsp;ip.src&nbsp;-e&nbsp;http.host&nbsp;-e&nbsp;tls.handshake.extensions_server_name</span><br/><br/>
+<b>Flag Breakdown:</b>
+<ul>
+<li><span style="font-family: monospace; color: #8b0000">-nn</span> - Disables DNS and port-name resolution for faster, exact numeric output.</li>
+<li><span style="font-family: monospace; color: #8b0000">-s 0</span> - Captures full packet payload (snaplen unlimited) instead of truncating bytes.</li>
+<li><span style="font-family: monospace; color: #8b0000">-Y</span> - Applies a Wireshark display filter in tshark.</li>
+</ul>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>4. Output Analysis: Correct vs. Wrong</b></span><br/>
+<span style="color: #0b6b2c"><b>[CORRECT / ACTIONABLE OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">10.10.14.5&nbsp;&nbsp;&nbsp;&nbsp;api.example.com<br/>
+10.10.14.5&nbsp;&nbsp;&nbsp;&nbsp;staging.example.com</span><br/><br/>
+<b>Why it matters:</b> Cleanly extracts every HTTP and TLS destination hostname from a large PCAP in one line.<br/><br/>
+
+<span style="color: #b00020"><b>[WRONG / MISLEADING OUTPUT]</b></span><br/>
+<span style="font-family: monospace; background-color: #f0f3f7">tcpdump:&nbsp;syntax&nbsp;error&nbsp;in&nbsp;filter&nbsp;expression:&nbsp;syntax&nbsp;error</span><br/><br/>
+<b>Root cause &amp; fix:</b> Occurs when mixing Wireshark display syntax (http.host) into a tcpdump BPF capture filter. Use BPF (host, port, tcp) in tcpdump and display filters in Wireshark/tshark.<br/><br/>
+
+<span style="font-size: 11pt; color: #1a4b8c"><b>5. Defensive / Blue Team Countermeasures</b></span><br/>
+Deploy Zeek or Suricata alongside rolling PCAP storage to correlate DNS anomalies, TLS JA3/JA4 fingerprints, and periodic beaconing.
+</body></html>
